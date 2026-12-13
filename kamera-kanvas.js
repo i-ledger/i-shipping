@@ -159,14 +159,34 @@ function resetFoto(key, nyalakan = true) {
   if (nyalakan) startCamera(key); else stopCamera(key);
 }
 
+// SHA-256 foto asli (hex). Dipakai server sebagai kunci cache, supaya foto yang sudah lolos
+// tidak diperiksa ulang saat Submit walaupun yang dikirim untuk pengecekan hanya versi kecil.
+async function sidikFoto(b64) {
+  try {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(b64));
+    return Array.from(new Uint8Array(buf)).map(x => x.toString(16).padStart(2, '0')).join('');
+  } catch (e) { return ''; }
+}
+
+// Versi kecil foto (640x480) khusus untuk pengecekan AI -> upload jauh lebih cepat
+function fotoKecil(key) {
+  const src = document.getElementById(cameras[key].canvasEl);
+  const c = document.createElement('canvas');
+  c.width = 640; c.height = 480;
+  c.getContext('2d').drawImage(src, 0, 0, 640, 480);
+  return c.toDataURL('image/jpeg', 0.65).split(',')[1];
+}
+
 async function cekFotoSegera(key, b64) {
   fotoStatus[key] = 'checking';
   setStatusFoto(key, '⏳ Memeriksa foto...', 'text-gray-500');
   try {
+    const kecil = fotoKecil(key);
+    const sidik = await sidikFoto(b64);
     const res = await fetch(API_ENDPOINT, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain' },
-      body: JSON.stringify({ action: 'cekFoto', payload: { jenis: key, foto: b64 } })
+      body: JSON.stringify({ action: 'cekFoto', payload: { jenis: key, foto: kecil, sidik: sidik } })
     });
     const r = await res.json();
     if (window[`foto${key}Base64`] !== b64) return; // driver sudah ganti / hapus foto
