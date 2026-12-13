@@ -4,9 +4,7 @@ const cameras = {
   Bukti: { videoEl: 'videoBukti', canvasEl: 'canvasBukti', previewEl: 'previewBukti' },
 };
 
-// ===== FIX (lemot): resolusi diturunkan dari 1280x1024 ke 960x720 =====
-// Resolusi ini masih cukup jelas utk nota/bukti foto tapi jauh lebih ringan
-// utk kamera HP low-end / koneksi upload base64 yang lambat.
+// Resolusi 960x720: cukup jelas utk nota/bukti tapi ringan utk HP low-end & upload base64
 const constraints = {
   audio: false,
   video: {
@@ -18,14 +16,14 @@ const constraints = {
 
 const OUTPUT_WIDTH = 960;
 const OUTPUT_HEIGHT = 720;
-const JPEG_QUALITY = 0.8; // kompres kualitas biar file lebih kecil & upload lebih cepat
+const JPEG_QUALITY = 0.8; // kompres supaya file lebih kecil & upload lebih cepat
 
 let activeStreams = {};
 
 async function startCamera(key) {
   const video = document.getElementById(cameras[key].videoEl);
 
-  // ===== FIX (lemot): jangan buka stream baru kalau sudah ada yang aktif utk key ini =====
+  // jangan buka stream baru kalau sudah ada yang aktif utk key ini
   if (activeStreams[key]) return;
 
   try {
@@ -53,6 +51,12 @@ function takeSnapshot(key) {
   const canvas = document.getElementById(cameras[key].canvasEl);
   const preview = document.getElementById(cameras[key].previewEl);
 
+  // kamera belum siap -> jangan ambil foto kosong
+  if (!video.videoWidth || !video.videoHeight) {
+    alert('⚠️ Kamera belum siap, tunggu sebentar lalu coba lagi.');
+    return;
+  }
+
   canvas.width = OUTPUT_WIDTH;
   canvas.height = OUTPUT_HEIGHT;
 
@@ -79,7 +83,6 @@ function takeSnapshot(key) {
 
   ctx.drawImage(video, sx, sy, sWidth, sHeight, 0, 0, OUTPUT_WIDTH, OUTPUT_HEIGHT);
 
-  // ===== FIX (lemot): kompres JPEG quality 0.8 supaya base64 lebih kecil & upload lebih cepat =====
   const dataURL = canvas.toDataURL('image/jpeg', JPEG_QUALITY);
   preview.src = dataURL;
   preview.classList.remove('hidden');
@@ -91,6 +94,9 @@ function takeSnapshot(key) {
   addRemoveButton(preview, key);
   const takeBtn = document.getElementById(`ambil${key}`);
   if (takeBtn) takeBtn.classList.add('hidden');
+
+  // cek foto langsung ke server (AI) begitu selesai dijepret
+  cekFotoSegera(key, window[`foto${key}Base64`]);
 }
 
 function addRemoveButton(previewEl, key) {
@@ -103,20 +109,7 @@ function addRemoveButton(previewEl, key) {
 
   btn.onclick = (e) => {
     e.preventDefault();
-
-    previewEl.src = '';
-    previewEl.classList.add('hidden');
-
-    const video = document.getElementById(cameras[key].videoEl);
-    video.classList.remove('hidden');
-    startCamera(key);
-
-    const takeBtn = document.getElementById(`ambil${key}`);
-    if (takeBtn) takeBtn.classList.remove('hidden');
-
-    delete window[`foto${key}Base64`];
-
-    btn.remove();
+    resetFoto(key);
   };
 
   previewEl.parentElement.style.position = 'relative';
@@ -128,7 +121,74 @@ function removeExistingRemoveButton(previewEl) {
   if (existing) existing.remove();
 }
 
-// Event khusus untuk Retur
+/* =========================
+   VALIDASI FOTO (AI)
+========================= */
+
+const fotoStatus = {}; // key -> 'checking' | 'ok'
+
+function setStatusFoto(key, teks, warna) {
+  const preview = document.getElementById(cameras[key].previewEl);
+  let el = document.getElementById(`status${key}`);
+  if (!teks) { if (el) el.remove(); return; }
+  if (!el) {
+    el = document.createElement('p');
+    el.id = `status${key}`;
+    preview.insertAdjacentElement('afterend', el);
+  }
+  el.className = 'mt-2 text-sm font-semibold ' + warna;
+  el.textContent = teks;
+}
+
+// Kembalikan slot foto ke kondisi awal (kamera nyala lagi, tombol Ambil Foto muncul)
+function resetFoto(key, nyalakan = true) {
+  const c = cameras[key];
+  const video = document.getElementById(c.videoEl);
+  const preview = document.getElementById(c.previewEl);
+
+  preview.removeAttribute('src');
+  preview.classList.add('hidden');
+  removeExistingRemoveButton(preview);
+  setStatusFoto(key, null);
+  delete window[`foto${key}Base64`];
+  delete fotoStatus[key];
+
+  const takeBtn = document.getElementById(`ambil${key}`);
+  if (takeBtn) takeBtn.classList.remove('hidden');
+  video.classList.remove('hidden');
+  if (nyalakan) startCamera(key); else stopCamera(key);
+}
+
+async function cekFotoSegera(key, b64) {
+  fotoStatus[key] = 'checking';
+  setStatusFoto(key, '⏳ Memeriksa foto...', 'text-gray-500');
+  try {
+    const res = await fetch(API_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ action: 'cekFoto', payload: { jenis: key, foto: b64 } })
+    });
+    const r = await res.json();
+    if (window[`foto${key}Base64`] !== b64) return; // driver sudah ganti / hapus foto
+
+    if (r.status === 'foto_ditolak') {
+      tolakFoto(r.ditolak); // didefinisikan di index.html, sekaligus mereset slot
+      return;
+    }
+    fotoStatus[key] = 'ok';
+    setStatusFoto(key, '✅ Foto sesuai', 'text-green-600');
+  } catch (e) {
+    if (window[`foto${key}Base64`] !== b64) return;
+    fotoStatus[key] = 'ok'; // jaringan/AI gagal: jangan blokir driver
+    setStatusFoto(key, null);
+  }
+}
+
+/* =========================
+   EVENT KHUSUS
+========================= */
+
+// Retur
 const returInput = document.getElementById('retur');
 returInput.addEventListener('input', (e) => {
   const val = parseInt(e.target.value);
@@ -138,16 +198,19 @@ returInput.addEventListener('input', (e) => {
 
   if (val > 0) {
     container.classList.remove('hidden');
-    preview.classList.add('hidden');
-    video.classList.remove('hidden');
-    startCamera('Retur');
+    // kalau sudah ada foto retur, jangan ditimpa
+    if (!window.fotoReturBase64) {
+      preview.classList.add('hidden');
+      video.classList.remove('hidden');
+      startCamera('Retur');
+    }
   } else {
     container.classList.add('hidden');
     stopCamera('Retur');
   }
 });
 
-// Event untuk Bukti Transfer
+// Foto Pemilik + Pangkalan
 const pembayaranInput = document.getElementById('pembayaran');
 pembayaranInput.addEventListener('change', (e) => {
   const show = e.target.value === 'Ya';
@@ -157,9 +220,11 @@ pembayaranInput.addEventListener('change', (e) => {
 
   container.classList.toggle('hidden', !show);
   if (show) {
-    preview.classList.add('hidden');
-    video.classList.remove('hidden');
-    startCamera('Bukti');
+    if (!window.fotoBuktiBase64) {
+      preview.classList.add('hidden');
+      video.classList.remove('hidden');
+      startCamera('Bukti');
+    }
   } else {
     stopCamera('Bukti');
   }
@@ -179,7 +244,7 @@ window.addEventListener('DOMContentLoaded', () => {
   });
 });
 
-// ===== FIX (lemot): matikan semua kamera yang masih aktif saat halaman ditinggalkan =====
+// matikan semua kamera yang masih aktif saat halaman ditinggalkan
 window.addEventListener('beforeunload', () => {
   Object.keys(activeStreams).forEach(key => stopCamera(key));
 });
