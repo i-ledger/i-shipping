@@ -175,12 +175,27 @@ async function cekFotoSegera(key, b64) {
       tolakFoto(r.ditolak); // didefinisikan di index.html, sekaligus mereset slot
       return;
     }
-    fotoStatus[key] = 'ok';
-    setStatusFoto(key, '✅ Foto sesuai', 'text-green-600');
+    if (r.debug) console.log('Hasil cek AI', key, r.debug);
+
+    if (r.status === 'ok' && r.dicek) {
+      fotoStatus[key] = 'ok';
+      setStatusFoto(key, '✅ Foto sesuai', 'text-green-600');
+    } else if (r.status === 'unchecked') {
+      // AI gagal memeriksa -> jujur ke driver, jangan bilang "sesuai"
+      console.warn('Cek foto gagal:', r.alasan);
+      fotoStatus[key] = 'ok';
+      setStatusFoto(key, '⚠️ Foto belum bisa diperiksa otomatis (' + r.alasan + ')', 'text-orange-600');
+    } else {
+      // respons tak terduga (mis. error dari server)
+      console.warn('Respons cek foto:', r);
+      fotoStatus[key] = 'ok';
+      setStatusFoto(key, '⚠️ Foto belum bisa diperiksa otomatis', 'text-orange-600');
+    }
   } catch (e) {
     if (window[`foto${key}Base64`] !== b64) return;
-    fotoStatus[key] = 'ok'; // jaringan/AI gagal: jangan blokir driver
-    setStatusFoto(key, null);
+    console.warn('Cek foto error jaringan:', e);
+    fotoStatus[key] = 'ok'; // jaringan gagal: jangan blokir driver, tapi jangan tulis "sesuai"
+    setStatusFoto(key, '⚠️ Foto belum bisa diperiksa otomatis (jaringan)', 'text-orange-600');
   }
 }
 
