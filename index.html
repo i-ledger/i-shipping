@@ -1,250 +1,564 @@
-const cameras = {
-  Nota: { videoEl: 'videoNota', canvasEl: 'canvasNota', previewEl: 'previewNota' },
-  Retur: { videoEl: 'videoRetur', canvasEl: 'canvasRetur', previewEl: 'previewRetur' },
-  Bukti: { videoEl: 'videoBukti', canvasEl: 'canvasBukti', previewEl: 'previewBukti' },
-};
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>i-Shipping SES_GS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#4f46e5">
+  <style>
+    .spinner {
+      border: 4px solid rgba(99, 102, 241, 0.2);
+      border-top-color: #6366f1;
+      border-radius: 50%;
+      width: 48px;
+      height: 48px;
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    canvas { display: none; }
+    #loadingOverlay {
+      backdrop-filter: blur(3px);
+      background-color: rgba(0,0,0,0.4);
+    }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+  </style>
+</head>
+<body class="bg-gradient-to-br from-indigo-100 to-white min-h-screen flex items-center justify-center p-6 relative font-sans">
 
-// Resolusi 960x720: cukup jelas utk nota/bukti tapi ringan utk HP low-end & upload base64
-const constraints = {
-  audio: false,
-  video: {
-    facingMode: { ideal: 'environment' },
-    width: { ideal: 960 },
-    height: { ideal: 720 }
-  }
-};
+  <div id="loadingOverlay" class="hidden fixed inset-0 z-50 flex items-center justify-center">
+    <div class="spinner"></div>
+  </div>
 
-const OUTPUT_WIDTH = 960;
-const OUTPUT_HEIGHT = 720;
-const JPEG_QUALITY = 0.8; // kompres supaya file lebih kecil & upload lebih cepat
+  <!-- Popup sukses -->
+  <div id="popupNotif"
+       class="fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2
+              bg-white rounded-3xl shadow-2xl p-8 max-w-sm text-center
+              opacity-0 pointer-events-none transition-opacity duration-300 z-[60]">
+    <svg xmlns="http://www.w3.org/2000/svg" class="mx-auto mb-4 h-14 w-14 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+    </svg>
+    <h3 class="text-xl font-semibold text-gray-900 mb-2">Barang sudah terkirim</h3>
+    <p class="text-gray-600 mb-6">Terimakasih</p>
+    <button id="closePopupBtn" type="button" class="bg-indigo-600 hover:bg-indigo-700 text-white rounded-full px-6 py-2 font-semibold transition">Tutup</button>
+  </div>
 
-let activeStreams = {};
+  <!-- Popup foto ditolak -->
+  <div id="popupFoto" class="hidden fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-6">
+    <div class="bg-white rounded-3xl shadow-2xl p-8 max-w-sm w-full text-center">
+      <svg xmlns="http://www.w3.org/2000/svg" class="mx-auto mb-4 h-14 w-14 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86l-8.4 14.5A1.5 1.5 0 003.2 20.6h17.6a1.5 1.5 0 001.3-2.24l-8.4-14.5a1.5 1.5 0 00-2.6 0z" />
+      </svg>
+      <h3 class="text-xl font-semibold text-gray-900 mb-2">Foto Ditolak</h3>
+      <ul id="popupFotoList" class="text-left text-gray-700 text-sm list-disc pl-5 mb-4 space-y-1"></ul>
+      <p class="text-gray-600 text-sm mb-6">Silakan foto ulang. Pastikan plang pangkalan, tabung, dan pemilik pangkalan / driver terlihat jelas dalam satu foto.</p>
+      <button id="closeFotoBtn" type="button" class="bg-indigo-600 hover:bg-indigo-700 text-white rounded-full px-6 py-2 font-semibold transition">Foto Ulang</button>
+    </div>
+  </div>
 
-async function startCamera(key) {
-  const video = document.getElementById(cameras[key].videoEl);
+  <a href="https://ishippingv2.pages.dev/login.html"
+     class="absolute top-6 right-6 bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-3 rounded-xl shadow-lg font-semibold transition">
+    Ke Dashboard
+  </a>
 
-  // jangan buka stream baru kalau sudah ada yang aktif utk key ini
-  if (activeStreams[key]) return;
+  <button id="installBtn" type="button"
+          class="hidden fixed bottom-5 right-5 z-40 bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-lg shadow-lg font-semibold">
+    Install i-Shipping
+  </button>
 
+  <div class="bg-white rounded-3xl shadow-2xl w-full max-w-lg p-10">
+    <h2 class="text-4xl font-extrabold text-indigo-700 mb-8 text-center tracking-tight">i-Shipping SES_GS</h2>
+    <form id="ledgerForm" class="space-y-8">
+
+      <div>
+        <label for="nama" class="block text-sm font-medium text-gray-700 mb-2">Driver/Kernet</label>
+        <select id="nama" required class="mt-1 block w-full border border-gray-300 rounded-xl shadow-sm p-4 text-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
+      </div>
+
+      <div>
+        <label for="uraian" class="block text-sm font-medium text-gray-700 mb-2">Nama Pangkalan</label>
+        <input list="uraianList" id="uraian" required autocomplete="off"
+               class="mt-1 block w-full border border-gray-300 rounded-xl shadow-sm p-4 text-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        <datalist id="uraianList"></datalist>
+        <p id="uraianWarning" class="hidden text-red-600 text-sm mt-2">⚠️ Nama Pangkalan tidak dikenali / Nama PT tidak ditemukan. Pilih dari daftar yang tersedia.</p>
+      </div>
+
+      <div>
+        <label for="pos" class="block text-sm font-medium text-gray-700 mb-2">Nama PT</label>
+        <input type="text" id="pos" readonly
+               class="mt-1 block w-full bg-gray-100 border border-gray-300 rounded-xl p-4 text-lg cursor-not-allowed" />
+      </div>
+
+      <div>
+        <label for="nominal" class="block text-sm font-medium text-gray-700 mb-2">Jumlah Pengiriman LPG 3Kg</label>
+        <input type="text" id="nominal" required inputmode="numeric"
+               class="mt-1 block w-full border border-gray-300 rounded-xl p-4 text-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+      </div>
+
+      <div>
+        <label for="brightgasYN" class="block text-sm font-medium text-gray-700 mb-2">Apakah Driver Mengirim Bright Gas?</label>
+        <select id="brightgasYN"
+                class="mt-1 block w-full border border-gray-300 rounded-xl p-4 text-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <option value="Tidak">Tidak</option>
+          <option value="Ya">Ya</option>
+        </select>
+      </div>
+
+      <div id="brightgasContainer" class="hidden space-y-6 mt-4">
+        <div>
+          <label for="brightgas12" class="block text-sm font-medium text-gray-700 mb-2">12 KG</label>
+          <input type="number" id="brightgas12" min="0" value="0" inputmode="numeric"
+                 class="mt-1 block w-full border border-gray-300 rounded-xl shadow-sm p-4 text-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label for="brightgas55" class="block text-sm font-medium text-gray-700 mb-2">5.5 KG</label>
+          <input type="number" id="brightgas55" min="0" value="0" inputmode="numeric"
+                 class="mt-1 block w-full border border-gray-300 rounded-xl shadow-sm p-4 text-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label for="brightgas50" class="block text-sm font-medium text-gray-700 mb-2">50 KG</label>
+          <input type="number" id="brightgas50" min="0" value="0" inputmode="numeric"
+                 class="mt-1 block w-full border border-gray-300 rounded-xl shadow-sm p-4 text-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Foto Pangkalan</label>
+        <p class="text-xs text-gray-500 mb-2">Dalam satu foto harus terlihat: plang pangkalan (papan hijau), tabung gas, dan pemilik pangkalan / driver.</p>
+        <video id="videoNota" autoplay playsinline muted class="w-full h-64 object-cover rounded-xl shadow-lg border"></video>
+        <canvas id="canvasNota" class="hidden"></canvas>
+        <button id="ambilNota" type="button" onclick="takeSnapshot('Nota')"
+                class="mt-4 bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 rounded-xl shadow-lg font-semibold transition">
+          Ambil Foto
+        </button>
+        <img id="previewNota" class="w-full mt-4 hidden rounded-xl border shadow" />
+      </div>
+
+      <div>
+        <label for="retur" class="block text-sm font-medium text-gray-700 mb-2">Retur</label>
+        <input type="number" id="retur" required min="0" value="0" inputmode="numeric"
+               class="mt-1 block w-full border border-gray-300 rounded-xl shadow-sm p-4 text-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+      </div>
+
+      <div id="returFotoContainer" class="hidden">
+        <label class="block text-sm font-medium text-gray-700 mb-2">Foto Retur</label>
+        <video id="videoRetur" autoplay playsinline muted class="w-full h-64 object-cover rounded-xl shadow-lg border"></video>
+        <canvas id="canvasRetur" class="hidden"></canvas>
+        <button id="ambilRetur" type="button" onclick="takeSnapshot('Retur')"
+                class="mt-4 bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 rounded-xl shadow-lg font-semibold transition">
+          Ambil Foto
+        </button>
+        <img id="previewRetur" class="w-full mt-4 hidden rounded-xl border shadow" />
+      </div>
+
+      <div>
+        <label for="pembayaran" class="block text-sm font-medium text-gray-700 mb-2">Apakah Pemilik Pangkalan berada dilokasi Pangkalan?</label>
+        <select id="pembayaran"
+                class="mt-1 block w-full border border-gray-300 rounded-xl p-4 text-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <option value="Tidak">Tidak</option>
+          <option value="Ya">Ya</option>
+        </select>
+      </div>
+
+      <div id="buktiTransferContainer" class="hidden">
+        <label class="block text-sm font-medium text-gray-700 mb-1">Foto Pemilik + Pangkalan</label>
+        <p class="text-xs text-gray-500 mb-2">Harus terlihat plang pangkalan dan pemilik pangkalan.</p>
+        <video id="videoBukti" autoplay playsinline muted class="w-full h-64 object-cover rounded-xl shadow-lg border"></video>
+        <canvas id="canvasBukti" class="hidden"></canvas>
+        <button id="ambilBukti" type="button" onclick="takeSnapshot('Bukti')"
+                class="mt-4 bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 rounded-xl shadow-lg font-semibold transition">
+          Ambil Foto
+        </button>
+        <img id="previewBukti" class="w-full mt-4 hidden rounded-xl border shadow" />
+      </div>
+
+      <button type="submit" id="submitBtn"
+              class="w-full bg-gradient-to-r from-indigo-600 via-indigo-700 to-indigo-800 hover:from-indigo-700 hover:via-indigo-800 hover:to-indigo-900
+                     text-white font-extrabold py-4 rounded-3xl shadow-xl text-xl transition">
+        Submit
+      </button>
+    </form>
+  </div>
+
+<script src="config.js"></script>
+<script src="kamera-kanvas.js"></script>
+<script>
+
+/* =========================
+   PWA: service worker, notifikasi, install
+========================= */
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js')
+    .then(() => console.log("Service Worker aktif"))
+    .catch(err => console.log("SW Error:", err));
+}
+
+// izin notifikasi diminta saat user pertama kali menyentuh halaman (bukan saat load)
+if ("Notification" in window && Notification.permission === "default") {
+  const askPermission = () => {
+    Notification.requestPermission();
+    document.removeEventListener('click', askPermission);
+  };
+  document.addEventListener('click', askPermission);
+}
+
+let deferredPrompt = null;
+const installBtn = document.getElementById('installBtn');
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  installBtn.classList.remove('hidden');
+});
+
+installBtn.addEventListener('click', async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  await deferredPrompt.userChoice;
+  deferredPrompt = null;
+  installBtn.classList.add('hidden');
+});
+
+window.addEventListener('appinstalled', () => {
+  deferredPrompt = null;
+  installBtn.classList.add('hidden');
+});
+
+/* =========================
+   ELEMEN & STATE
+========================= */
+
+const API_NAMA = API_ENDPOINT + '?action=nama';
+const API_POS = API_ENDPOINT + '?action=pos';
+const SUBMIT_URL = API_ENDPOINT;
+
+const formEl = document.getElementById('ledgerForm');
+const namaEl = document.getElementById('nama');
+const uraianEl = document.getElementById('uraian');
+const posEl = document.getElementById('pos');
+const nominalEl = document.getElementById('nominal');
+const returEl = document.getElementById('retur');
+const pembayaran = document.getElementById('pembayaran');
+const uraianWarning = document.getElementById('uraianWarning');
+const submitBtn = document.getElementById('submitBtn');
+
+const returFotoContainer = document.getElementById('returFotoContainer');
+const buktiTransferContainer = document.getElementById('buktiTransferContainer');
+
+const loadingOverlay = document.getElementById('loadingOverlay');
+const popupNotif = document.getElementById('popupNotif');
+const closePopupBtn = document.getElementById('closePopupBtn');
+
+const brightgasYN = document.getElementById('brightgasYN');
+const brightgasContainer = document.getElementById('brightgasContainer');
+const brightgas12 = document.getElementById('brightgas12');
+const brightgas55 = document.getElementById('brightgas55');
+const brightgas50 = document.getElementById('brightgas50');
+
+let isSubmitting = false;
+let uraianMap = {};
+let popupTimer = null;
+
+/* =========================
+   HELPER
+========================= */
+
+async function getPublicIP() {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 3000);
   try {
-    const stream = await navigator.mediaDevices.getUserMedia(constraints);
-    activeStreams[key] = stream;
-    video.srcObject = stream;
-    video.play();
+    const res = await fetch("https://api.ipify.org?format=json", { signal: controller.signal });
+    if (!res.ok) throw new Error("Gagal ambil Jaringan");
+    const data = await res.json();
+    if (!data.ip) throw new Error("tidak valid");
+    return data.ip;
   } catch (err) {
-    alert('❌ Tidak bisa mengakses kamera: ' + err.message);
+    throw new Error("❌ Aktifkan Jaringan Lokal Anda");
+  } finally {
+    clearTimeout(timeout);
   }
 }
 
-function stopCamera(key) {
-  const video = document.getElementById(cameras[key].videoEl);
-  const stream = video.srcObject;
-  if (stream) {
-    stream.getTracks().forEach(track => track.stop());
-    video.srcObject = null;
-  }
-  delete activeStreams[key];
+function getPositionAsync() {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) {
+      reject(new Error("Geolocation tidak didukung perangkat ini"));
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      resolve,
+      err => reject(new Error("❌ Gagal ambil lokasi: " + err.message)),
+      { enableHighAccuracy: false, timeout: 8000, maximumAge: 30000 }
+    );
+  });
 }
 
-function takeSnapshot(key) {
-  const video = document.getElementById(cameras[key].videoEl);
-  const canvas = document.getElementById(cameras[key].canvasEl);
-  const preview = document.getElementById(cameras[key].previewEl);
+function showPopup() {
+  clearTimeout(popupTimer);
+  popupNotif.classList.remove('opacity-0', 'pointer-events-none');
+  popupTimer = setTimeout(hidePopup, 4000);
+}
 
-  // kamera belum siap -> jangan ambil foto kosong
-  if (!video.videoWidth || !video.videoHeight) {
-    alert('⚠️ Kamera belum siap, tunggu sebentar lalu coba lagi.');
+function hidePopup() {
+  popupNotif.classList.add('opacity-0', 'pointer-events-none');
+}
+
+closePopupBtn.addEventListener('click', hidePopup);
+
+// Popup foto ditolak: tampilkan alasan, kosongkan slot foto, nyalakan kamera lagi
+function tolakFoto(list) {
+  const ul = document.getElementById('popupFotoList');
+  ul.innerHTML = '';
+  list.forEach(d => {
+    const li = document.createElement('li');
+    li.textContent = d.label + ': belum terlihat ' + d.kurang.join(', ');
+    ul.appendChild(li);
+    resetFoto(d.jenis);
+  });
+  document.getElementById('popupFoto').classList.remove('hidden');
+}
+
+document.getElementById('closeFotoBtn').addEventListener('click', () => {
+  document.getElementById('popupFoto').classList.add('hidden');
+});
+
+// reset() tidak memicu event 'change', jadi container disembunyikan manual
+function resetFormUI() {
+  formEl.reset();
+  brightgasContainer.classList.add('hidden');
+  returFotoContainer.classList.add('hidden');
+  buktiTransferContainer.classList.add('hidden');
+  posEl.value = '';
+  uraianWarning.classList.add('hidden');
+  resetFoto('Nota');          // kamera Pangkalan aktif lagi utk laporan berikutnya
+  resetFoto('Retur', false);  // container disembunyikan, kamera tidak dinyalakan
+  resetFoto('Bukti', false);
+}
+
+/* =========================
+   LOAD DATA AWAL
+========================= */
+
+fetch(API_NAMA)
+  .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  .then(data => {
+    const frag = document.createDocumentFragment();
+    data.forEach(n => {
+      const o = document.createElement('option');
+      o.value = o.textContent = n;
+      frag.appendChild(o);
+    });
+    namaEl.appendChild(frag);
+  })
+  .catch(err => {
+    console.error("Gagal load nama:", err);
+    alert("⚠️ Daftar Driver/Kernet gagal dimuat. Cek koneksi lalu muat ulang halaman.");
+  });
+
+fetch(API_POS)
+  .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  .then(data => {
+    const list = document.getElementById('uraianList');
+    const frag = document.createDocumentFragment();
+    data.forEach(row => {
+      uraianMap[row.uraian] = row.pos;
+      const o = document.createElement('option');
+      o.value = row.uraian;
+      frag.appendChild(o);
+    });
+    list.appendChild(frag);
+  })
+  .catch(err => {
+    console.error("Gagal load pangkalan:", err);
+    alert("⚠️ Daftar Pangkalan gagal dimuat. Cek koneksi lalu muat ulang halaman.");
+  });
+
+/* =========================
+   EVENT INPUT
+========================= */
+
+brightgasYN.addEventListener('change', () => {
+  brightgasContainer.classList.toggle('hidden', brightgasYN.value !== 'Ya');
+});
+
+uraianEl.addEventListener('input', () => {
+  const matchedPos = uraianMap[uraianEl.value.trim()] || '';
+  posEl.value = matchedPos;
+  uraianWarning.classList.toggle('hidden', !!matchedPos);
+});
+
+nominalEl.addEventListener('input', e => {
+  const v = e.target.value.replace(/\D/g, '');
+  e.target.value = v ? new Intl.NumberFormat('id-ID').format(v) : '';
+});
+
+returEl.addEventListener('input', () => {
+  const val = parseInt(returEl.value) || 0;
+  returFotoContainer.classList.toggle('hidden', val <= 0);
+});
+
+pembayaran.addEventListener('change', () => {
+  buktiTransferContainer.classList.toggle('hidden', pembayaran.value !== 'Ya');
+});
+
+/* =========================
+   SUBMIT
+========================= */
+
+formEl.addEventListener('submit', async function (e) {
+  e.preventDefault();
+  if (isSubmitting) return;
+
+  const nama = namaEl.value;
+  const uraian = uraianEl.value.trim();
+  const pos = posEl.value;
+  const nominal = nominalEl.value.replace(/\D/g, '');
+  const retur = parseInt(returEl.value) || 0;
+  const pembayaranVal = pembayaran.value;
+
+  if (!pos || !uraianMap[uraian]) {
+    uraianWarning.classList.remove('hidden');
+    alert("⚠️ Nama PT tidak ditemukan. Pilih Nama Pangkalan yang valid dari daftar sebelum submit.");
+    uraianEl.focus();
     return;
   }
 
-  canvas.width = OUTPUT_WIDTH;
-  canvas.height = OUTPUT_HEIGHT;
-
-  const ctx = canvas.getContext('2d');
-
-  const videoWidth = video.videoWidth;
-  const videoHeight = video.videoHeight;
-  const videoRatio = videoWidth / videoHeight;
-  const outputRatio = OUTPUT_WIDTH / OUTPUT_HEIGHT;
-
-  let sx, sy, sWidth, sHeight;
-
-  if (videoRatio > outputRatio) {
-    sHeight = videoHeight;
-    sWidth = sHeight * outputRatio;
-    sx = (videoWidth - sWidth) / 2;
-    sy = 0;
-  } else {
-    sWidth = videoWidth;
-    sHeight = sWidth / outputRatio;
-    sx = 0;
-    sy = (videoHeight - sHeight) / 2;
+  if (!nominal || parseInt(nominal) <= 0) {
+    alert("⚠️ Jumlah pengiriman LPG 3Kg harus lebih dari 0.");
+    nominalEl.focus();
+    return;
   }
 
-  ctx.drawImage(video, sx, sy, sWidth, sHeight, 0, 0, OUTPUT_WIDTH, OUTPUT_HEIGHT);
-
-  const dataURL = canvas.toDataURL('image/jpeg', JPEG_QUALITY);
-  preview.src = dataURL;
-  preview.classList.remove('hidden');
-  video.classList.add('hidden');
-
-  stopCamera(key);
-  window[`foto${key}Base64`] = dataURL.split(',')[1];
-
-  addRemoveButton(preview, key);
-  const takeBtn = document.getElementById(`ambil${key}`);
-  if (takeBtn) takeBtn.classList.add('hidden');
-
-  // cek foto langsung ke server (AI) begitu selesai dijepret
-  cekFotoSegera(key, window[`foto${key}Base64`]);
-}
-
-function addRemoveButton(previewEl, key) {
-  removeExistingRemoveButton(previewEl);
-
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.innerHTML = '❌';
-  btn.className = 'remove-btn';
-
-  btn.onclick = (e) => {
-    e.preventDefault();
-    resetFoto(key);
-  };
-
-  previewEl.parentElement.style.position = 'relative';
-  previewEl.parentElement.appendChild(btn);
-}
-
-function removeExistingRemoveButton(previewEl) {
-  const existing = previewEl.parentElement.querySelector('.remove-btn');
-  if (existing) existing.remove();
-}
-
-/* =========================
-   VALIDASI FOTO (AI)
-========================= */
-
-const fotoStatus = {}; // key -> 'checking' | 'ok'
-
-function setStatusFoto(key, teks, warna) {
-  const preview = document.getElementById(cameras[key].previewEl);
-  let el = document.getElementById(`status${key}`);
-  if (!teks) { if (el) el.remove(); return; }
-  if (!el) {
-    el = document.createElement('p');
-    el.id = `status${key}`;
-    preview.insertAdjacentElement('afterend', el);
+  // tunggu pengecekan foto (AI) selesai
+  if (Object.values(fotoStatus).includes('checking')) {
+    alert("⏳ Foto masih diperiksa, tunggu sebentar lalu tekan Submit lagi.");
+    return;
   }
-  el.className = 'mt-2 text-sm font-semibold ' + warna;
-  el.textContent = teks;
-}
 
-// Kembalikan slot foto ke kondisi awal (kamera nyala lagi, tombol Ambil Foto muncul)
-function resetFoto(key, nyalakan = true) {
-  const c = cameras[key];
-  const video = document.getElementById(c.videoEl);
-  const preview = document.getElementById(c.previewEl);
+  if (!window.fotoNotaBase64) {
+    alert("⚠️ Foto Pangkalan wajib diambil sebelum submit.");
+    return;
+  }
 
-  preview.removeAttribute('src');
-  preview.classList.add('hidden');
-  removeExistingRemoveButton(preview);
-  setStatusFoto(key, null);
-  delete window[`foto${key}Base64`];
-  delete fotoStatus[key];
+  if (retur > 0 && !window.fotoReturBase64) {
+    alert("⚠️ Foto Retur wajib diambil karena ada retur.");
+    return;
+  }
 
-  const takeBtn = document.getElementById(`ambil${key}`);
-  if (takeBtn) takeBtn.classList.remove('hidden');
-  video.classList.remove('hidden');
-  if (nyalakan) startCamera(key); else stopCamera(key);
-}
+  if (pembayaranVal === 'Ya' && !window.fotoBuktiBase64) {
+    alert("⚠️ Foto Pemilik + Pangkalan wajib diambil.");
+    return;
+  }
 
-async function cekFotoSegera(key, b64) {
-  fotoStatus[key] = 'checking';
-  setStatusFoto(key, '⏳ Memeriksa foto...', 'text-gray-500');
+  isSubmitting = true;
+  submitBtn.disabled = true;
+  submitBtn.textContent = "Mengirim...";
+  loadingOverlay.classList.remove('hidden');
+
+  let brightgas = "0";
+  if (brightgasYN.value === "Ya") {
+    const val12 = parseInt(brightgas12.value) || 0;
+    const val55 = parseInt(brightgas55.value) || 0;
+    const val50 = parseInt(brightgas50.value) || 0;
+    brightgas = `${val12} Tbg (12kg) || ${val55} Tbg (5,5 KG) || ${val50} Tbg (50 KG)`;
+  }
+
   try {
-    const res = await fetch(API_ENDPOINT, {
+    // IP dan lokasi diambil paralel (lebih cepat)
+    const [userIP, posGeo] = await Promise.all([getPublicIP(), getPositionAsync()]);
+
+    const lokasi = `https://www.google.com/maps?q=${posGeo.coords.latitude},${posGeo.coords.longitude}`;
+
+    const payload = {
+      action: 'addTransaksi',
+      sheet: 'Transaksi',
+      payload: {
+        nama, uraian, pos, nominal,
+        pembayaran: pembayaranVal,
+        fotoNota: window.fotoNotaBase64,
+        fotoBukti: window.fotoBuktiBase64 || "",
+        brightgas, retur, returFoto: window.fotoReturBase64 || "",
+        lokasi,
+        ip: userIP
+      }
+    };
+
+    const res = await fetch(SUBMIT_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain' },
-      body: JSON.stringify({ action: 'cekFoto', payload: { jenis: key, foto: b64 } })
+      body: JSON.stringify(payload)
     });
-    const r = await res.json();
-    if (window[`foto${key}Base64`] !== b64) return; // driver sudah ganti / hapus foto
 
-    if (r.status === 'foto_ditolak') {
-      tolakFoto(r.ditolak); // didefinisikan di index.html, sekaligus mereset slot
-      return;
+    const result = await res.json();
+
+    if (result.status === "success") {
+      showPopup();
+      resetFormUI();
+    } else if (result.status === "foto_ditolak") {
+      tolakFoto(result.ditolak);   // jaring pengaman dari server
+    } else {
+      alert("❌ Gagal submit: " + (result.message || "unknown error"));
     }
-    fotoStatus[key] = 'ok';
-    setStatusFoto(key, '✅ Foto sesuai', 'text-green-600');
+
+  } catch (err) {
+    alert("❌ Error " + err.message);
+  } finally {
+    loadingOverlay.classList.add('hidden');
+    submitBtn.disabled = false;
+    submitBtn.textContent = "Submit";
+    isSubmitting = false;
+  }
+});
+
+/* =========================
+   NOTIF TRANSAKSI BARU
+========================= */
+
+// lastData diawali null supaya transaksi terakhir tidak dianggap "baru" tiap halaman dibuka
+let lastData = null;
+let notifTimer = null;
+
+async function checkTransaksiBaru() {
+  try {
+    const res = await fetch(API_ENDPOINT + "?action=transaksi");
+    const data = await res.json();
+
+    if (lastData !== null && data.length > lastData) {
+      const terbaru = data[data.length - 1];
+      if ("Notification" in window && Notification.permission === "granted") {
+        new Notification("🚚 Pengiriman LPG Baru", {
+          body: terbaru.nama + " | " + terbaru.uraian + " | " + terbaru.pos + " | " + terbaru.nominal + " tabung",
+          icon: "icon.png"
+        });
+      }
+    }
+    lastData = data.length;
   } catch (e) {
-    if (window[`foto${key}Base64`] !== b64) return;
-    fotoStatus[key] = 'ok'; // jaringan/AI gagal: jangan blokir driver
-    setStatusFoto(key, null);
+    console.log(e);
   }
 }
 
-/* =========================
-   EVENT KHUSUS
-========================= */
+function startNotifPolling() {
+  if (notifTimer) return;
+  checkTransaksiBaru();
+  notifTimer = setInterval(checkTransaksiBaru, 15000);
+}
 
-// Retur
-const returInput = document.getElementById('retur');
-returInput.addEventListener('input', (e) => {
-  const val = parseInt(e.target.value);
-  const container = document.getElementById('returFotoContainer');
-  const video = document.getElementById(cameras['Retur'].videoEl);
-  const preview = document.getElementById(cameras['Retur'].previewEl);
-
-  if (val > 0) {
-    container.classList.remove('hidden');
-    // kalau sudah ada foto retur, jangan ditimpa
-    if (!window.fotoReturBase64) {
-      preview.classList.add('hidden');
-      video.classList.remove('hidden');
-      startCamera('Retur');
-    }
-  } else {
-    container.classList.add('hidden');
-    stopCamera('Retur');
+function stopNotifPolling() {
+  if (notifTimer) {
+    clearInterval(notifTimer);
+    notifTimer = null;
   }
+}
+
+document.addEventListener('visibilitychange', () => {
+  document.hidden ? stopNotifPolling() : startNotifPolling();
 });
 
-// Foto Pemilik + Pangkalan
-const pembayaranInput = document.getElementById('pembayaran');
-pembayaranInput.addEventListener('change', (e) => {
-  const show = e.target.value === 'Ya';
-  const container = document.getElementById('buktiTransferContainer');
-  const video = document.getElementById(cameras['Bukti'].videoEl);
-  const preview = document.getElementById(cameras['Bukti'].previewEl);
+startNotifPolling();
 
-  container.classList.toggle('hidden', !show);
-  if (show) {
-    if (!window.fotoBuktiBase64) {
-      preview.classList.add('hidden');
-      video.classList.remove('hidden');
-      startCamera('Bukti');
-    }
-  } else {
-    stopCamera('Bukti');
-  }
-});
-
-// Kamera Pangkalan langsung aktif saat halaman dimuat
-window.addEventListener('DOMContentLoaded', () => {
-  const video = document.getElementById(cameras['Nota'].videoEl);
-  const preview = document.getElementById(cameras['Nota'].previewEl);
-  preview.classList.add('hidden');
-  video.classList.remove('hidden');
-  startCamera('Nota');
-
-  ['Nota', 'Retur', 'Bukti'].forEach(k => {
-    const btn = document.getElementById(`ambil${k}`);
-    if (!btn) console.warn(`Tombol ambil${k} tidak ditemukan di HTML`);
-  });
-});
-
-// matikan semua kamera yang masih aktif saat halaman ditinggalkan
-window.addEventListener('beforeunload', () => {
-  Object.keys(activeStreams).forEach(key => stopCamera(key));
-});
+</script>
+</body>
+</html>
