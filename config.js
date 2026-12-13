@@ -1,1 +1,1 @@
-const API_ENDPOINT = "https://script.google.com/macros/s/AKfycby-8mmFMNjX7xPokrkB9pDwzW97NylDvF5Bid-_3y6AzHh5cILZRyncJrDL7kcMvnPI/exec";
+const API_ENDPOINT = "https://script.google.com/macros/s/AKfycbyWX6rL-s13EsUlAMxSHYl_epvfQgw40_K0rDE5TP8YHGgVL2Op4NQYot9wtpTPx3e4/exec";
