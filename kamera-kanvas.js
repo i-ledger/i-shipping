@@ -138,6 +138,17 @@ function setStatusFoto(key, teks, warna) {
   el.textContent = teks;
 }
 
+// Animasi scan di atas foto selama diperiksa AI
+function setScan(key, on) {
+  const wrap = document.getElementById(cameras[key].previewEl).parentElement;
+  const ada = wrap.querySelector('.scan-overlay');
+  if (!on) { if (ada) ada.remove(); return; }
+  if (ada) return;
+  const el = document.createElement('div');
+  el.className = 'scan-overlay';
+  wrap.appendChild(el);
+}
+
 // Kembalikan slot foto ke kondisi awal (kamera nyala lagi, tombol Ambil foto muncul)
 function resetFoto(key, nyalakan = true) {
   const c = cameras[key];
@@ -147,6 +158,7 @@ function resetFoto(key, nyalakan = true) {
   preview.removeAttribute('src');
   preview.classList.add('hidden');
   removeExistingRemoveButton(preview);
+  setScan(key, false);
   setStatusFoto(key, null);
   delete window[`foto${key}Base64`];
   delete fotoStatus[key];
@@ -169,6 +181,7 @@ function fotoKecil(key) {
 async function cekFotoSegera(key, b64) {
   fotoStatus[key] = 'checking';
   setStatusFoto(key, '⏳ Memeriksa foto...', '#5f6f68');
+  setScan(key, true);
   try {
     const kecil = fotoKecil(key);
     const res = await fetch(API_ENDPOINT, {
@@ -202,6 +215,9 @@ async function cekFotoSegera(key, b64) {
     console.warn('Cek foto error jaringan:', e);
     fotoStatus[key] = 'ok'; // jaringan gagal: jangan blokir driver, tapi jangan tulis "sesuai"
     setStatusFoto(key, '⚠️ Foto belum bisa diperiksa otomatis (jaringan)', '#b45309');
+  } finally {
+    // matikan animasi hanya bila foto ini masih yang aktif
+    if (window[`foto${key}Base64`] === b64) setScan(key, false);
   }
 }
 
