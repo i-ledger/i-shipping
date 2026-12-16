@@ -16,14 +16,13 @@ const constraints = {
 
 const OUTPUT_WIDTH = 960;
 const OUTPUT_HEIGHT = 720;
-const JPEG_QUALITY = 0.8; // kompres supaya file lebih kecil & upload lebih cepat
+const JPEG_QUALITY = 0.8;
 
 let activeStreams = {};
 
 async function startCamera(key) {
   const video = document.getElementById(cameras[key].videoEl);
 
-  // jangan buka stream baru kalau sudah ada yang aktif utk key ini
   if (activeStreams[key]) return;
 
   try {
@@ -51,7 +50,6 @@ function takeSnapshot(key) {
   const canvas = document.getElementById(cameras[key].canvasEl);
   const preview = document.getElementById(cameras[key].previewEl);
 
-  // kamera belum siap -> jangan ambil foto kosong
   if (!video.videoWidth || !video.videoHeight) {
     alert('⚠️ Kamera belum siap, tunggu sebentar lalu coba lagi.');
     return;
@@ -95,7 +93,7 @@ function takeSnapshot(key) {
   const takeBtn = document.getElementById(`ambil${key}`);
   if (takeBtn) takeBtn.classList.add('hidden');
 
-  // cek foto langsung ke server (AI) begitu selesai dijepret
+  // pengecekan foto (AI) dilakukan SEKALI, langsung setelah dijepret
   cekFotoSegera(key, window[`foto${key}Base64`]);
 }
 
@@ -104,7 +102,8 @@ function addRemoveButton(previewEl, key) {
 
   const btn = document.createElement('button');
   btn.type = 'button';
-  btn.innerHTML = '❌';
+  btn.innerHTML = '✕';
+  btn.setAttribute('aria-label', 'Hapus foto');
   btn.className = 'remove-btn';
 
   btn.onclick = (e) => {
@@ -112,7 +111,6 @@ function addRemoveButton(previewEl, key) {
     resetFoto(key);
   };
 
-  previewEl.parentElement.style.position = 'relative';
   previewEl.parentElement.appendChild(btn);
 }
 
@@ -122,7 +120,7 @@ function removeExistingRemoveButton(previewEl) {
 }
 
 /* =========================
-   VALIDASI FOTO (AI)
+   VALIDASI FOTO (AI) - sekali saat jepret
 ========================= */
 
 const fotoStatus = {}; // key -> 'checking' | 'ok'
@@ -136,11 +134,11 @@ function setStatusFoto(key, teks, warna) {
     el.id = `status${key}`;
     preview.insertAdjacentElement('afterend', el);
   }
-  el.className = 'mt-2 text-sm font-semibold ' + warna;
+  el.style.cssText = 'margin:10px 0 0;font-size:14px;font-weight:600;color:' + warna;
   el.textContent = teks;
 }
 
-// Kembalikan slot foto ke kondisi awal (kamera nyala lagi, tombol Ambil Foto muncul)
+// Kembalikan slot foto ke kondisi awal (kamera nyala lagi, tombol Ambil foto muncul)
 function resetFoto(key, nyalakan = true) {
   const c = cameras[key];
   const video = document.getElementById(c.videoEl);
@@ -159,15 +157,6 @@ function resetFoto(key, nyalakan = true) {
   if (nyalakan) startCamera(key); else stopCamera(key);
 }
 
-// SHA-256 foto asli (hex). Dipakai server sebagai kunci cache, supaya foto yang sudah lolos
-// tidak diperiksa ulang saat Submit walaupun yang dikirim untuk pengecekan hanya versi kecil.
-async function sidikFoto(b64) {
-  try {
-    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(b64));
-    return Array.from(new Uint8Array(buf)).map(x => x.toString(16).padStart(2, '0')).join('');
-  } catch (e) { return ''; }
-}
-
 // Versi kecil foto (640x480) khusus untuk pengecekan AI -> upload jauh lebih cepat
 function fotoKecil(key) {
   const src = document.getElementById(cameras[key].canvasEl);
@@ -179,14 +168,13 @@ function fotoKecil(key) {
 
 async function cekFotoSegera(key, b64) {
   fotoStatus[key] = 'checking';
-  setStatusFoto(key, '⏳ Memeriksa foto...', 'text-gray-500');
+  setStatusFoto(key, '⏳ Memeriksa foto...', '#5f6f68');
   try {
     const kecil = fotoKecil(key);
-    const sidik = await sidikFoto(b64);
     const res = await fetch(API_ENDPOINT, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain' },
-      body: JSON.stringify({ action: 'cekFoto', payload: { jenis: key, foto: kecil, sidik: sidik } })
+      body: JSON.stringify({ action: 'cekFoto', payload: { jenis: key, foto: kecil } })
     });
     const r = await res.json();
     if (window[`foto${key}Base64`] !== b64) return; // driver sudah ganti / hapus foto
@@ -199,23 +187,21 @@ async function cekFotoSegera(key, b64) {
 
     if (r.status === 'ok' && r.dicek) {
       fotoStatus[key] = 'ok';
-      setStatusFoto(key, '✅ Foto sesuai', 'text-green-600');
+      setStatusFoto(key, '✅ Foto sesuai', '#0e7a5a');
     } else if (r.status === 'unchecked') {
-      // AI gagal memeriksa -> jujur ke driver, jangan bilang "sesuai"
       console.warn('Cek foto gagal:', r.alasan);
       fotoStatus[key] = 'ok';
-      setStatusFoto(key, '⚠️ Foto belum bisa diperiksa otomatis (' + r.alasan + ')', 'text-orange-600');
+      setStatusFoto(key, '⚠️ Foto belum bisa diperiksa otomatis (' + r.alasan + ')', '#b45309');
     } else {
-      // respons tak terduga (mis. error dari server)
       console.warn('Respons cek foto:', r);
       fotoStatus[key] = 'ok';
-      setStatusFoto(key, '⚠️ Foto belum bisa diperiksa otomatis', 'text-orange-600');
+      setStatusFoto(key, '⚠️ Foto belum bisa diperiksa otomatis', '#b45309');
     }
   } catch (e) {
     if (window[`foto${key}Base64`] !== b64) return;
     console.warn('Cek foto error jaringan:', e);
     fotoStatus[key] = 'ok'; // jaringan gagal: jangan blokir driver, tapi jangan tulis "sesuai"
-    setStatusFoto(key, '⚠️ Foto belum bisa diperiksa otomatis (jaringan)', 'text-orange-600');
+    setStatusFoto(key, '⚠️ Foto belum bisa diperiksa otomatis (jaringan)', '#b45309');
   }
 }
 
@@ -233,7 +219,6 @@ returInput.addEventListener('input', (e) => {
 
   if (val > 0) {
     container.classList.remove('hidden');
-    // kalau sudah ada foto retur, jangan ditimpa
     if (!window.fotoReturBase64) {
       preview.classList.add('hidden');
       video.classList.remove('hidden');
@@ -272,14 +257,8 @@ window.addEventListener('DOMContentLoaded', () => {
   preview.classList.add('hidden');
   video.classList.remove('hidden');
   startCamera('Nota');
-
-  ['Nota', 'Retur', 'Bukti'].forEach(k => {
-    const btn = document.getElementById(`ambil${k}`);
-    if (!btn) console.warn(`Tombol ambil${k} tidak ditemukan di HTML`);
-  });
 });
 
-// matikan semua kamera yang masih aktif saat halaman ditinggalkan
 window.addEventListener('beforeunload', () => {
   Object.keys(activeStreams).forEach(key => stopCamera(key));
 });
