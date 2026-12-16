@@ -187,7 +187,7 @@ async function cekFotoSegera(key, b64) {
 
     if (r.status === 'ok' && r.dicek) {
       fotoStatus[key] = 'ok';
-      setStatusFoto(key, '✅ Foto sesuai', '#0e7a5a');
+      setStatusFoto(key, '✅ Foto sesuai', '#1d4ed8');
     } else if (r.status === 'unchecked') {
       console.warn('Cek foto gagal:', r.alasan);
       fotoStatus[key] = 'ok';
