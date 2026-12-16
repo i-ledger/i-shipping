@@ -5,20 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>i-Shipping SES_GS</title>
   <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#0e7a5a">
+  <meta name="theme-color" content="#1d4ed8">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg: #f2f5f3;
+      --bg: #f1f4fa;
       --surface: #ffffff;
       --ink: #14201c;
       --muted: #5f6f68;
-      --line: #dde4e0;
-      --accent: #0e7a5a;
-      --accent-dark: #0a5f46;
-      --accent-soft: #e4f3ed;
+      --line: #dce3f0;
+      --accent: #1d4ed8;
+      --accent-dark: #1e40af;
+      --accent-soft: #e6edfd;
       --danger: #c0392b;
       --warn: #b45309;
       --radius: 14px;
@@ -53,6 +53,7 @@
       background: var(--accent); color: #fff;
       display: grid; place-items: center;
     }
+    .brand-logo { height: 36px; width: auto; display: block; }
     .brand-name { font-weight: 800; font-size: 17px; letter-spacing: -.01em; line-height: 1.1; }
     .brand-sub { font-size: 12px; color: var(--muted); font-weight: 500; }
     .link-dashboard {
@@ -85,7 +86,7 @@
       width: 100%;
       font: inherit; font-size: 16px; color: var(--ink);
       background: #fff;
-      border: 1px solid #cfd8d3;
+      border: 1px solid #cbd5e8;
       border-radius: 11px;
       padding: 13px 14px;
       transition: border-color .15s, box-shadow .15s;
@@ -101,14 +102,14 @@
     .select option { color: var(--ink); }
     .input:focus, .select:focus {
       outline: none; border-color: var(--accent);
-      box-shadow: 0 0 0 4px rgba(14,122,90,.14);
+      box-shadow: 0 0 0 4px rgba(29,78,216,.14);
     }
-    .input[readonly] { background: #f4f7f5; color: var(--muted); cursor: not-allowed; }
+    .input[readonly] { background: #f3f6fb; color: var(--muted); cursor: not-allowed; }
     .warn { color: var(--danger); font-size: 13px; margin: 8px 0 0; }
     .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
     @media (max-width: 420px) { .grid3 { grid-template-columns: 1fr; } }
     .sub-panel {
-      background: #f7faf8; border: 1px solid var(--line);
+      background: #f6f8fd; border: 1px solid var(--line);
       border-radius: 12px; padding: 16px;
     }
 
@@ -138,7 +139,7 @@
     .btn-outline:hover { background: var(--accent-soft); }
     .btn-submit { width: 100%; font-size: 17px; padding: 16px 20px; border-radius: 13px; }
     button:disabled { opacity: .6; cursor: not-allowed; }
-    button:focus-visible, a:focus-visible { outline: 3px solid rgba(14,122,90,.4); outline-offset: 2px; }
+    button:focus-visible, a:focus-visible { outline: 3px solid rgba(29,78,216,.4); outline-offset: 2px; }
 
     /* Overlay & popup */
     .spinner {
@@ -171,7 +172,7 @@
 
     #installBtn {
       position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 40;
-      box-shadow: 0 10px 28px rgba(14,122,90,.35);
+      box-shadow: 0 10px 28px rgba(29,78,216,.35);
     }
     canvas { display: none; }
     @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
@@ -182,9 +183,7 @@
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <div class="brand-mark">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>
-        </div>
+        <img src="pertamina-logo.png" alt="Pertamina" class="brand-logo" />
         <div>
           <div class="brand-name">i-Shipping</div>
           <div class="brand-sub">SES_GS</div>
