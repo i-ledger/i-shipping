@@ -2,184 +2,382 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>i-Shipping SES_GS</title>
-  <script src="https://cdn.tailwindcss.com"></script>
   <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#4f46e5">
+  <meta name="theme-color" content="#1d4ed8">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
+    :root {
+      --bg: #f1f4fa;
+      --surface: #ffffff;
+      --ink: #14201c;
+      --muted: #5f6f68;
+      --line: #dce3f0;
+      --accent: #1d4ed8;
+      --accent-dark: #1e40af;
+      --accent-soft: #e6edfd;
+      --danger: #c0392b;
+      --warn: #b45309;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0;
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    /* Header */
+    .topbar {
+      position: sticky; top: 0; z-index: 30;
+      background: rgba(255,255,255,.92);
+      backdrop-filter: saturate(1.4) blur(10px);
+      border-bottom: 1px solid var(--line);
+      padding-top: env(safe-area-inset-top, 0px);
+    }
+    .topbar-inner {
+      max-width: 640px; margin: 0 auto;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 20px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-mark {
+      width: 38px; height: 38px; border-radius: 11px;
+      background: var(--accent); color: #fff;
+      display: grid; place-items: center;
+    }
+    .brand-logo { height: 36px; width: auto; display: block; }
+    .brand-name { font-weight: 800; font-size: 17px; letter-spacing: -.01em; line-height: 1.1; }
+    .brand-sub { font-size: 12px; color: var(--muted); font-weight: 500; }
+    .link-dashboard {
+      font-size: 14px; font-weight: 600; color: var(--accent);
+      text-decoration: none; padding: 9px 14px; border-radius: 10px;
+      border: 1px solid var(--line); background: #fff;
+      transition: background .15s, border-color .15s;
+    }
+    .link-dashboard:hover { background: var(--accent-soft); border-color: var(--accent); }
+
+    /* Layout */
+    main { max-width: 640px; margin: 0 auto; padding: 24px 20px calc(48px + env(safe-area-inset-bottom, 0px)); }
+    .page-title { font-size: 26px; font-weight: 800; letter-spacing: -.02em; margin: 4px 0 4px; }
+    .page-desc { color: var(--muted); font-size: 15px; margin: 0 0 22px; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 22px;
+      margin-bottom: 16px;
+    }
+    .card-title { font-size: 16px; font-weight: 700; margin: 0 0 2px; }
+    .card-hint { font-size: 13px; color: var(--muted); margin: 0 0 18px; }
+    .stack > * + * { margin-top: 18px; }
+
+    /* Fields */
+    label.lbl { display: block; font-size: 14px; font-weight: 600; margin-bottom: 7px; }
+    .input, .select {
+      width: 100%;
+      font: inherit; font-size: 16px; color: var(--ink);
+      background: #fff;
+      border: 1px solid #cbd5e8;
+      border-radius: 11px;
+      padding: 13px 14px;
+      transition: border-color .15s, box-shadow .15s;
+      appearance: none; -webkit-appearance: none;
+    }
+    .select {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235f6f68' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 14px center;
+      padding-right: 40px;
+    }
+    .select:invalid { color: #8a9892; }
+    .select option { color: var(--ink); }
+    .input:focus, .select:focus {
+      outline: none; border-color: var(--accent);
+      box-shadow: 0 0 0 4px rgba(29,78,216,.14);
+    }
+    .input[readonly] { background: #f3f6fb; color: var(--muted); cursor: not-allowed; }
+    .warn { color: var(--danger); font-size: 13px; margin: 8px 0 0; }
+    .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    @media (max-width: 420px) { .grid3 { grid-template-columns: 1fr; } }
+    .sub-panel {
+      background: #f6f8fd; border: 1px solid var(--line);
+      border-radius: 12px; padding: 16px;
+    }
+
+    /* Foto */
+    .cam { position: relative; }
+    .cam video, .cam img {
+      display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover;
+      border-radius: 12px; border: 1px solid var(--line); background: #0e1512;
+    }
+    .cam .remove-btn {
+      position: absolute; top: 10px; right: 10px;
+      width: 36px; height: 36px; border-radius: 50%;
+      border: none; background: rgba(20,32,28,.72); color: #fff;
+      font-size: 14px; cursor: pointer; display: grid; place-items: center;
+    }
+    .cam .remove-btn:hover { background: rgba(20,32,28,.9); }
+
+
+    /* Animasi scan saat foto diperiksa */
+    .scan-overlay {
+      position: absolute; top: 0; left: 0; right: 0; aspect-ratio: 4 / 3;
+      border-radius: 12px; overflow: hidden; pointer-events: none; z-index: 2;
+      background: rgba(29,78,216,.10);
+    }
+    .scan-overlay::before {
+      content: ""; position: absolute; left: 0; right: 0; height: 90px; top: -90px;
+      background: linear-gradient(to bottom, rgba(96,165,250,0) 0%, rgba(96,165,250,.45) 85%, rgba(191,219,254,.95) 100%);
+      border-bottom: 2px solid #bfdbfe;
+      box-shadow: 0 6px 22px rgba(96,165,250,.8);
+      animation: scanMove 1.6s cubic-bezier(.45,.05,.55,.95) infinite;
+    }
+    .scan-overlay::after {
+      content: ""; position: absolute; inset: 12px; border-radius: 8px;
+      background:
+        linear-gradient(#fff,#fff) top left / 22px 3px no-repeat,
+        linear-gradient(#fff,#fff) top left / 3px 22px no-repeat,
+        linear-gradient(#fff,#fff) top right / 22px 3px no-repeat,
+        linear-gradient(#fff,#fff) top right / 3px 22px no-repeat,
+        linear-gradient(#fff,#fff) bottom left / 22px 3px no-repeat,
+        linear-gradient(#fff,#fff) bottom left / 3px 22px no-repeat,
+        linear-gradient(#fff,#fff) bottom right / 22px 3px no-repeat,
+        linear-gradient(#fff,#fff) bottom right / 3px 22px no-repeat;
+      animation: scanPulse 1.6s ease-in-out infinite;
+    }
+    @keyframes scanMove { 0% { top: -90px; } 100% { top: 100%; } }
+    @keyframes scanPulse { 0%,100% { opacity: .55; } 50% { opacity: 1; } }
+
+    .btn {
+      font: inherit; font-weight: 700; font-size: 15px;
+      border-radius: 11px; border: none; cursor: pointer;
+      padding: 13px 20px; transition: background .15s, transform .05s;
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-dark); }
+    .btn-outline { background: #fff; color: var(--accent); border: 1px solid var(--accent); width: 100%; margin-top: 12px; }
+    .btn-outline:hover { background: var(--accent-soft); }
+    .btn-submit { width: 100%; font-size: 17px; padding: 16px 20px; border-radius: 13px; }
+    button:disabled { opacity: .6; cursor: not-allowed; }
+    button:focus-visible, a:focus-visible { outline: 3px solid rgba(29,78,216,.4); outline-offset: 2px; }
+
+    /* Overlay & popup */
     .spinner {
-      border: 4px solid rgba(99, 102, 241, 0.2);
-      border-top-color: #6366f1;
-      border-radius: 50%;
-      width: 48px;
-      height: 48px;
-      animation: spin 1s linear infinite;
+      width: 44px; height: 44px; border-radius: 50%;
+      border: 4px solid rgba(255,255,255,.3); border-top-color: #fff;
+      animation: spin .9s linear infinite;
     }
     @keyframes spin { to { transform: rotate(360deg); } }
-    canvas { display: none; }
-    #loadingOverlay {
-      backdrop-filter: blur(3px);
-      background-color: rgba(0,0,0,0.4);
+    #loadingOverlay { backdrop-filter: blur(3px); background: rgba(20,32,28,.45); }
+    .modal-wrap { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(20,32,28,.5); }
+    .modal {
+      background: #fff; border-radius: 18px; padding: 28px 24px;
+      width: 100%; max-width: 360px; text-align: center;
+      box-shadow: 0 24px 60px rgba(20,32,28,.25);
     }
-    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .modal h3 { margin: 12px 0 6px; font-size: 19px; font-weight: 800; }
+    .modal p { margin: 0 0 20px; color: var(--muted); font-size: 14px; }
+    .modal ul { text-align: left; margin: 0 0 14px; padding-left: 20px; font-size: 14px; color: var(--ink); }
+    .modal ul li + li { margin-top: 6px; }
+    .modal .icon { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; margin: 0 auto; }
+    .icon-ok { background: var(--accent-soft); color: var(--accent); }
+    .icon-bad { background: #fdecea; color: var(--danger); }
+    #popupNotif {
+      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      z-index: 60; transition: opacity .25s;
+      width: calc(100% - 40px); max-width: 360px;
+    }
+    .hidden { display: none !important; }
+    #popupNotif.off { opacity: 0; pointer-events: none; }
+
+    #installBtn {
+      position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 40;
+      box-shadow: 0 10px 28px rgba(29,78,216,.35);
+    }
+    canvas { display: none; }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
   </style>
 </head>
-<body class="bg-gradient-to-br from-indigo-100 to-white min-h-screen flex items-center justify-center p-6 relative font-sans">
+<body>
 
-  <div id="loadingOverlay" class="hidden fixed inset-0 z-50 flex items-center justify-center">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <img src="pertamina-logo.png" alt="Pertamina" class="brand-logo" />
+        <div>
+          <div class="brand-name">i-Shipping</div>
+          <div class="brand-sub">SES_GS</div>
+        </div>
+      </div>
+      <a class="link-dashboard" href="https://ishippingv2.pages.dev/login.html">Dashboard</a>
+    </div>
+  </header>
+
+  <div id="loadingOverlay" style="position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;">
     <div class="spinner"></div>
   </div>
 
   <!-- Popup sukses -->
-  <div id="popupNotif"
-       class="fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2
-              bg-white rounded-3xl shadow-2xl p-8 max-w-sm text-center
-              opacity-0 pointer-events-none transition-opacity duration-300 z-[60]">
-    <svg xmlns="http://www.w3.org/2000/svg" class="mx-auto mb-4 h-14 w-14 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-      <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-    </svg>
-    <h3 class="text-xl font-semibold text-gray-900 mb-2">Barang sudah terkirim</h3>
-    <p class="text-gray-600 mb-6">Terimakasih</p>
-    <button id="closePopupBtn" type="button" class="bg-indigo-600 hover:bg-indigo-700 text-white rounded-full px-6 py-2 font-semibold transition">Tutup</button>
-  </div>
-
-  <!-- Popup foto ditolak -->
-  <div id="popupFoto" class="hidden fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-6">
-    <div class="bg-white rounded-3xl shadow-2xl p-8 max-w-sm w-full text-center">
-      <svg xmlns="http://www.w3.org/2000/svg" class="mx-auto mb-4 h-14 w-14 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86l-8.4 14.5A1.5 1.5 0 003.2 20.6h17.6a1.5 1.5 0 001.3-2.24l-8.4-14.5a1.5 1.5 0 00-2.6 0z" />
-      </svg>
-      <h3 class="text-xl font-semibold text-gray-900 mb-2">Foto Ditolak</h3>
-      <ul id="popupFotoList" class="text-left text-gray-700 text-sm list-disc pl-5 mb-4 space-y-1"></ul>
-      <p class="text-gray-600 text-sm mb-6">Silakan foto ulang. Pastikan plang pangkalan, tabung, dan pemilik pangkalan / driver terlihat jelas dalam satu foto.</p>
-      <button id="closeFotoBtn" type="button" class="bg-indigo-600 hover:bg-indigo-700 text-white rounded-full px-6 py-2 font-semibold transition">Foto Ulang</button>
+  <div id="popupNotif" class="off">
+    <div class="modal">
+      <div class="icon icon-ok">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>
+      </div>
+      <h3>Laporan terkirim</h3>
+      <p>Terima kasih, data pengiriman sudah tersimpan.</p>
+      <button id="closePopupBtn" type="button" class="btn btn-primary" style="width:100%">Tutup</button>
     </div>
   </div>
 
-  <a href="https://ishippingv2.pages.dev/login.html"
-     class="absolute top-6 right-6 bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-3 rounded-xl shadow-lg font-semibold transition">
-    Ke Dashboard
-  </a>
-
-  <button id="installBtn" type="button"
-          class="hidden fixed bottom-5 right-5 z-40 bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-lg shadow-lg font-semibold">
-    Install i-Shipping
-  </button>
-
-  <div class="bg-white rounded-3xl shadow-2xl w-full max-w-lg p-10">
-    <h2 class="text-4xl font-extrabold text-indigo-700 mb-8 text-center tracking-tight">i-Shipping SES_GS</h2>
-    <form id="ledgerForm" class="space-y-8">
-
-      <div>
-        <label for="nama" class="block text-sm font-medium text-gray-700 mb-2">Driver/Kernet</label>
-        <select id="nama" required class="mt-1 block w-full border border-gray-300 rounded-xl shadow-sm p-4 text-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
+  <!-- Popup foto ditolak -->
+  <div id="popupFoto" class="modal-wrap hidden">
+    <div class="modal">
+      <div class="icon icon-bad">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
       </div>
-
-      <div>
-        <label for="uraian" class="block text-sm font-medium text-gray-700 mb-2">Nama Pangkalan</label>
-        <input list="uraianList" id="uraian" required autocomplete="off"
-               class="mt-1 block w-full border border-gray-300 rounded-xl shadow-sm p-4 text-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-        <datalist id="uraianList"></datalist>
-        <p id="uraianWarning" class="hidden text-red-600 text-sm mt-2">⚠️ Nama Pangkalan tidak dikenali / Nama PT tidak ditemukan. Pilih dari daftar yang tersedia.</p>
-      </div>
-
-      <div>
-        <label for="pos" class="block text-sm font-medium text-gray-700 mb-2">Nama PT</label>
-        <input type="text" id="pos" readonly
-               class="mt-1 block w-full bg-gray-100 border border-gray-300 rounded-xl p-4 text-lg cursor-not-allowed" />
-      </div>
-
-      <div>
-        <label for="nominal" class="block text-sm font-medium text-gray-700 mb-2">Jumlah Pengiriman LPG 3Kg</label>
-        <input type="text" id="nominal" required inputmode="numeric"
-               class="mt-1 block w-full border border-gray-300 rounded-xl p-4 text-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-      </div>
-
-      <div>
-        <label for="brightgasYN" class="block text-sm font-medium text-gray-700 mb-2">Apakah Driver Mengirim Bright Gas?</label>
-        <select id="brightgasYN"
-                class="mt-1 block w-full border border-gray-300 rounded-xl p-4 text-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
-          <option value="Tidak">Tidak</option>
-          <option value="Ya">Ya</option>
-        </select>
-      </div>
-
-      <div id="brightgasContainer" class="hidden space-y-6 mt-4">
-        <div>
-          <label for="brightgas12" class="block text-sm font-medium text-gray-700 mb-2">12 KG</label>
-          <input type="number" id="brightgas12" min="0" value="0" inputmode="numeric"
-                 class="mt-1 block w-full border border-gray-300 rounded-xl shadow-sm p-4 text-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-        </div>
-        <div>
-          <label for="brightgas55" class="block text-sm font-medium text-gray-700 mb-2">5.5 KG</label>
-          <input type="number" id="brightgas55" min="0" value="0" inputmode="numeric"
-                 class="mt-1 block w-full border border-gray-300 rounded-xl shadow-sm p-4 text-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-        </div>
-        <div>
-          <label for="brightgas50" class="block text-sm font-medium text-gray-700 mb-2">50 KG</label>
-          <input type="number" id="brightgas50" min="0" value="0" inputmode="numeric"
-                 class="mt-1 block w-full border border-gray-300 rounded-xl shadow-sm p-4 text-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-        </div>
-      </div>
-
-      <div>
-        <label class="block text-sm font-medium text-gray-700 mb-1">Foto Pangkalan</label>
- <p class="text-xs text-gray-500 mb-2">Dalam satu foto harus terlihat: plang pangkalan, tabung gas, dan pemilik/Perwakilan pangkalan atau Driver. Kalau malam, pastikan objek cukup terang.</p>
-        <video id="videoNota" autoplay playsinline muted class="w-full h-64 object-cover rounded-xl shadow-lg border"></video>
-        <canvas id="canvasNota" class="hidden"></canvas>
-        <button id="ambilNota" type="button" onclick="takeSnapshot('Nota')"
-                class="mt-4 bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 rounded-xl shadow-lg font-semibold transition">
-          Ambil Foto
-        </button>
-        <img id="previewNota" class="w-full mt-4 hidden rounded-xl border shadow" />
-      </div>
-
-      <div>
-        <label for="retur" class="block text-sm font-medium text-gray-700 mb-2">Retur</label>
-        <input type="number" id="retur" required min="0" value="0" inputmode="numeric"
-               class="mt-1 block w-full border border-gray-300 rounded-xl shadow-sm p-4 text-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-      </div>
-
-      <div id="returFotoContainer" class="hidden">
-        <label class="block text-sm font-medium text-gray-700 mb-2">Foto Retur</label>
-        <video id="videoRetur" autoplay playsinline muted class="w-full h-64 object-cover rounded-xl shadow-lg border"></video>
-        <canvas id="canvasRetur" class="hidden"></canvas>
-        <button id="ambilRetur" type="button" onclick="takeSnapshot('Retur')"
-                class="mt-4 bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 rounded-xl shadow-lg font-semibold transition">
-          Ambil Foto
-        </button>
-        <img id="previewRetur" class="w-full mt-4 hidden rounded-xl border shadow" />
-      </div>
-
-      <div>
-        <label for="pembayaran" class="block text-sm font-medium text-gray-700 mb-2">Apakah Pemilik Pangkalan berada dilokasi Pangkalan?</label>
-        <select id="pembayaran"
-                class="mt-1 block w-full border border-gray-300 rounded-xl p-4 text-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
-          <option value="Tidak">Tidak</option>
-          <option value="Ya">Ya</option>
-        </select>
-      </div>
-
-      <div id="buktiTransferContainer" class="hidden">
-        <label class="block text-sm font-medium text-gray-700 mb-1">Foto Pemilik + Pangkalan</label>
-        <p class="text-xs text-gray-500 mb-2">Harus terlihat plang pangkalan dan pemilik pangkalan.</p>
-        <video id="videoBukti" autoplay playsinline muted class="w-full h-64 object-cover rounded-xl shadow-lg border"></video>
-        <canvas id="canvasBukti" class="hidden"></canvas>
-        <button id="ambilBukti" type="button" onclick="takeSnapshot('Bukti')"
-                class="mt-4 bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 rounded-xl shadow-lg font-semibold transition">
-          Ambil Foto
-        </button>
-        <img id="previewBukti" class="w-full mt-4 hidden rounded-xl border shadow" />
-      </div>
-
-      <button type="submit" id="submitBtn"
-              class="w-full bg-gradient-to-r from-indigo-600 via-indigo-700 to-indigo-800 hover:from-indigo-700 hover:via-indigo-800 hover:to-indigo-900
-                     text-white font-extrabold py-4 rounded-3xl shadow-xl text-xl transition">
-        Submit
-      </button>
-    </form>
+      <h3>Foto ditolak</h3>
+      <ul id="popupFotoList"></ul>
+      <p>Silakan foto ulang. Pastikan plang pangkalan, tabung, dan pemilik pangkalan atau driver terlihat jelas dalam satu foto.</p>
+      <button id="closeFotoBtn" type="button" class="btn btn-primary" style="width:100%">Foto ulang</button>
+    </div>
   </div>
+
+  <button id="installBtn" type="button" class="btn btn-primary hidden">Pasang aplikasi</button>
+
+  <main>
+    <h1 class="page-title">Laporan pengiriman LPG</h1>
+    <p class="page-desc">Isi data setelah barang diturunkan di pangkalan.</p>
+
+    <form id="ledgerForm">
+
+      <section class="card">
+        <h2 class="card-title">Data pengiriman</h2>
+        <p class="card-hint">Pilih nama Anda dan pangkalan tujuan.</p>
+        <div class="stack">
+          <div>
+            <label for="nama" class="lbl">Driver / kernet</label>
+            <select id="nama" required class="select">
+              <option value="" selected disabled>Pilih nama</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="uraian" class="lbl">Nama pangkalan</label>
+            <input list="uraianList" id="uraian" required autocomplete="off" placeholder="Ketik untuk mencari pangkalan" class="input" />
+            <datalist id="uraianList"></datalist>
+            <p id="uraianWarning" class="warn hidden">Nama pangkalan tidak dikenali atau PT tidak ditemukan. Pilih dari daftar yang tersedia.</p>
+          </div>
+
+          <div>
+            <label for="pos" class="lbl">Nama PT</label>
+            <input type="text" id="pos" readonly placeholder="Terisi otomatis" class="input" />
+          </div>
+
+          <div>
+            <label for="nominal" class="lbl">Jumlah LPG 3 kg (tabung)</label>
+            <input type="text" id="nominal" required inputmode="numeric" placeholder="0" class="input" />
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title">Bright Gas</h2>
+        <p class="card-hint">Isi bila driver ikut mengirim Bright Gas.</p>
+        <div class="stack">
+          <div>
+            <label for="brightgasYN" class="lbl">Mengirim Bright Gas?</label>
+            <select id="brightgasYN" class="select">
+              <option value="Tidak">Tidak</option>
+              <option value="Ya">Ya</option>
+            </select>
+          </div>
+          <div id="brightgasContainer" class="sub-panel hidden">
+            <div class="grid3">
+              <div>
+                <label for="brightgas12" class="lbl">12 kg</label>
+                <input type="number" id="brightgas12" min="0" value="0" inputmode="numeric" class="input" />
+              </div>
+              <div>
+                <label for="brightgas55" class="lbl">5,5 kg</label>
+                <input type="number" id="brightgas55" min="0" value="0" inputmode="numeric" class="input" />
+              </div>
+              <div>
+                <label for="brightgas50" class="lbl">50 kg</label>
+                <input type="number" id="brightgas50" min="0" value="0" inputmode="numeric" class="input" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title">Foto pangkalan</h2>
+        <p class="card-hint">Dalam satu foto harus terlihat plang pangkalan, tabung gas, dan pemilik/perwakilan pangkalan atau driver. Saat malam, pastikan objek cukup terang.</p>
+        <div class="cam">
+          <video id="videoNota" autoplay playsinline muted></video>
+          <canvas id="canvasNota"></canvas>
+          <img id="previewNota" class="hidden" alt="Foto pangkalan" />
+        </div>
+        <button id="ambilNota" type="button" onclick="takeSnapshot('Nota')" class="btn btn-outline">Ambil foto</button>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title">Retur</h2>
+        <p class="card-hint">Isi 0 bila tidak ada tabung yang dikembalikan.</p>
+        <div class="stack">
+          <div>
+            <label for="retur" class="lbl">Jumlah retur (tabung)</label>
+            <input type="number" id="retur" required min="0" value="0" inputmode="numeric" class="input" />
+          </div>
+          <div id="returFotoContainer" class="hidden">
+            <label class="lbl">Foto retur</label>
+            <div class="cam">
+              <video id="videoRetur" autoplay playsinline muted></video>
+              <canvas id="canvasRetur"></canvas>
+              <img id="previewRetur" class="hidden" alt="Foto retur" />
+            </div>
+            <button id="ambilRetur" type="button" onclick="takeSnapshot('Retur')" class="btn btn-outline">Ambil foto</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title">Konfirmasi pemilik</h2>
+        <p class="card-hint">Bila pemilik ada di lokasi, ambil foto bersama pangkalan.</p>
+        <div class="stack">
+          <div>
+            <label for="pembayaran" class="lbl">Pemilik pangkalan ada di lokasi?</label>
+            <select id="pembayaran" class="select">
+              <option value="Tidak">Tidak</option>
+              <option value="Ya">Ya</option>
+            </select>
+          </div>
+          <div id="buktiTransferContainer" class="hidden">
+            <label class="lbl">Foto pemilik dan pangkalan</label>
+            <p class="card-hint" style="margin-bottom:10px">Plang pangkalan dan pemilik pangkalan harus terlihat.</p>
+            <div class="cam">
+              <video id="videoBukti" autoplay playsinline muted></video>
+              <canvas id="canvasBukti"></canvas>
+              <img id="previewBukti" class="hidden" alt="Foto pemilik dan pangkalan" />
+            </div>
+            <button id="ambilBukti" type="button" onclick="takeSnapshot('Bukti')" class="btn btn-outline">Ambil foto</button>
+          </div>
+        </div>
+      </section>
+
+      <button type="submit" id="submitBtn" class="btn btn-primary btn-submit">Kirim laporan</button>
+    </form>
+  </main>
 
 <script src="config.js"></script>
 <script src="kamera-kanvas.js"></script>
@@ -195,7 +393,6 @@ if ('serviceWorker' in navigator) {
     .catch(err => console.log("SW Error:", err));
 }
 
-// izin notifikasi diminta saat user pertama kali menyentuh halaman (bukan saat load)
 if ("Notification" in window && Notification.permission === "default") {
   const askPermission = () => {
     Notification.requestPermission();
@@ -261,6 +458,10 @@ let isSubmitting = false;
 let uraianMap = {};
 let popupTimer = null;
 
+function showLoading(on) {
+  loadingOverlay.style.display = on ? 'flex' : 'none';
+}
+
 /* =========================
    HELPER
 ========================= */
@@ -297,12 +498,12 @@ function getPositionAsync() {
 
 function showPopup() {
   clearTimeout(popupTimer);
-  popupNotif.classList.remove('opacity-0', 'pointer-events-none');
+  popupNotif.classList.remove('off');
   popupTimer = setTimeout(hidePopup, 4000);
 }
 
 function hidePopup() {
-  popupNotif.classList.add('opacity-0', 'pointer-events-none');
+  popupNotif.classList.add('off');
 }
 
 closePopupBtn.addEventListener('click', hidePopup);
@@ -326,14 +527,14 @@ document.getElementById('closeFotoBtn').addEventListener('click', () => {
 
 // reset() tidak memicu event 'change', jadi container disembunyikan manual
 function resetFormUI() {
-  formEl.reset();
+  formEl.reset(); // dropdown nama kembali ke "Pilih nama"
   brightgasContainer.classList.add('hidden');
   returFotoContainer.classList.add('hidden');
   buktiTransferContainer.classList.add('hidden');
   posEl.value = '';
   uraianWarning.classList.add('hidden');
-  resetFoto('Nota');          // kamera Pangkalan aktif lagi utk laporan berikutnya
-  resetFoto('Retur', false);  // container disembunyikan, kamera tidak dinyalakan
+  resetFoto('Nota');
+  resetFoto('Retur', false);
   resetFoto('Bukti', false);
 }
 
@@ -351,6 +552,7 @@ fetch(API_NAMA)
       frag.appendChild(o);
     });
     namaEl.appendChild(frag);
+    namaEl.value = ''; // pastikan tetap di "Pilih nama"
   })
   .catch(err => {
     console.error("Gagal load nama:", err);
@@ -418,6 +620,12 @@ formEl.addEventListener('submit', async function (e) {
   const retur = parseInt(returEl.value) || 0;
   const pembayaranVal = pembayaran.value;
 
+  if (!nama) {
+    alert("⚠️ Pilih nama Driver/Kernet terlebih dahulu.");
+    namaEl.focus();
+    return;
+  }
+
   if (!pos || !uraianMap[uraian]) {
     uraianWarning.classList.remove('hidden');
     alert("⚠️ Nama PT tidak ditemukan. Pilih Nama Pangkalan yang valid dari daftar sebelum submit.");
@@ -433,7 +641,7 @@ formEl.addEventListener('submit', async function (e) {
 
   // tunggu pengecekan foto (AI) selesai
   if (Object.values(fotoStatus).includes('checking')) {
-    alert("⏳ Foto masih diperiksa, tunggu sebentar lalu tekan Submit lagi.");
+    alert("⏳ Foto masih diperiksa, tunggu sebentar lalu tekan Kirim lagi.");
     return;
   }
 
@@ -455,7 +663,7 @@ formEl.addEventListener('submit', async function (e) {
   isSubmitting = true;
   submitBtn.disabled = true;
   submitBtn.textContent = "Mengirim...";
-  loadingOverlay.classList.remove('hidden');
+  showLoading(true);
 
   let brightgas = "0";
   if (brightgasYN.value === "Ya") {
@@ -466,7 +674,6 @@ formEl.addEventListener('submit', async function (e) {
   }
 
   try {
-    // IP dan lokasi diambil paralel (lebih cepat)
     const [userIP, posGeo] = await Promise.all([getPublicIP(), getPositionAsync()]);
 
     const lokasi = `https://www.google.com/maps?q=${posGeo.coords.latitude},${posGeo.coords.longitude}`;
@@ -496,8 +703,6 @@ formEl.addEventListener('submit', async function (e) {
     if (result.status === "success") {
       showPopup();
       resetFormUI();
-    } else if (result.status === "foto_ditolak") {
-      tolakFoto(result.ditolak);   // jaring pengaman dari server
     } else {
       alert("❌ Gagal submit: " + (result.message || "unknown error"));
     }
@@ -505,9 +710,9 @@ formEl.addEventListener('submit', async function (e) {
   } catch (err) {
     alert("❌ Error " + err.message);
   } finally {
-    loadingOverlay.classList.add('hidden');
+    showLoading(false);
     submitBtn.disabled = false;
-    submitBtn.textContent = "Submit";
+    submitBtn.textContent = "Kirim laporan";
     isSubmitting = false;
   }
 });
@@ -516,7 +721,6 @@ formEl.addEventListener('submit', async function (e) {
    NOTIF TRANSAKSI BARU
 ========================= */
 
-// lastData diawali null supaya transaksi terakhir tidak dianggap "baru" tiap halaman dibuka
 let lastData = null;
 let notifTimer = null;
 
